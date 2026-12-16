@@ -12,7 +12,9 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    # Intel runner: GitHub's Apple Silicon runners are often out of capacity.
+    # Xcode cross-compiles the arm64 half, so the result is still universal.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
