@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2950"/>
+      <stop offset="1" stop-color="#0c0c1c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.5">
+      <stop offset="0" stop-color="#ff8fb1" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#7b6cff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#7b6cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="0.3" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fff1c9"/>
+      <stop offset="0.45" stop-color="#ffb36b"/>
+      <stop offset="1" stop-color="#ff5f8f"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffe2b0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="spark"><stop offset="0" stop-color="#fff6dc" stop-opacity="0.55"/><stop offset="1" stop-color="#fff6dc" stop-opacity="0"/></radialGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#glow)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="185" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <g transform="translate(512 548) scale(0.92) translate(-512 -548)">
+    <path filter="url(#blur)" opacity="0.75" fill="#ff7a9c" d="M512 236C604 352 704 446 704 594C704 702 618 790 512 790C406 790 320 702 320 594C320 500 372 438 430 392C424 468 452 522 502 546C470 452 478 336 512 236Z"/>
+    <path fill="url(#flame)" d="M512 236C604 352 704 446 704 594C704 702 618 790 512 790C406 790 320 702 320 594C320 500 372 438 430 392C424 468 452 522 502 546C470 452 478 336 512 236Z"/>
+    <path fill="url(#core)" opacity="0.95" d="M512 520C566 584 606 622 606 680C606 734 564 772 512 772C460 772 418 734 418 680C418 640 440 612 466 590C466 626 480 650 506 660C494 616 494 570 512 520Z"/>
+  </g>
+  <circle cx="676" cy="330" r="16" fill="#fff6dc"/>
+  <circle cx="676" cy="330" r="52" fill="url(#spark)"/>
+</svg>

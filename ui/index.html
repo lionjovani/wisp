@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wisp</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="main">
+    <div class="bar">
+      <div id="chip" class="chip" hidden></div>
+      <input id="q" type="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Search">
+      <div id="toast" class="toast" role="status"></div>
+      <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" x1=".3" y1="0" x2=".6" y2="1">
+            <stop offset="0" stop-color="#ffd896"/><stop offset=".5" stop-color="#ffa36b"/><stop offset="1" stop-color="#ff5f8f"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#lg)" d="M22 5.5c4.3 5.4 9 9.8 9 16.7 0 5-4 9.3-9 9.3s-9-4.2-9-9.3c0-4.4 2.4-7.3 5.1-9.4-.3 3.5 1 6 3.4 7.2-1.5-4.4-1.1-9.8.5-14.5z"/>
+        <path fill="#fff" opacity=".9" d="M22 18.7c2.4 3 4.3 4.7 4.3 7.4 0 2.5-1.9 4.3-4.3 4.3s-4.3-1.8-4.3-4.3c0-1.9 1-3.2 2.2-4.2 0 1.7.7 2.8 1.9 3.3-.6-2.1-.6-4.2.2-6.5z"/>
+        <circle cx="30" cy="10" r="1.6" fill="#ffd896"/>
+      </svg>
+    </div>
+    <div class="body">
+      <div id="list" class="list" role="listbox"></div>
+      <div id="pane" class="pane"></div>
+    </div>
+  </div>
+  <script src="dev-mock.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

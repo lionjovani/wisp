@@ -1,0 +1,14 @@
+{
+  "name": "wisp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tooling only: the Tauri CLI that bundles Wisp.app. The app itself is Rust + plain HTML.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon src-tauri/icons/icon-1024.png -o src-tauri/icons && cd src-tauri/icons && rm -rf android ios Square*.png StoreLogo.png icon.ico 64x64.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
