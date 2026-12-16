@@ -5,6 +5,12 @@ A tiny, keyboard-first launcher for macOS. It does three things and nothing else
 
 Press **⌥Space**, type, press **↩**.
 
+```sh
+curl -fsSL https://raw.githubusercontent.com/lionjovani/wisp/main/install.sh | sh
+```
+
+Running the command again updates Wisp. It's a universal app for Apple Silicon and Intel Macs, macOS 12 or later. You can also [download the .dmg](https://github.com/lionjovani/wisp/releases/latest).
+
 ![Launcher](docs/launcher.png)
 
 | Clipboard history | Snippets |
@@ -36,7 +42,7 @@ It **learns**: whatever you pick for a query comes first the next time you type 
 **Commands.** Type to find them: Clipboard History, Snippets, New Snippet, Pause/Resume Clipboard Recording, Clear Clipboard History,
 Turn Snippet Expansion On/Off, Open at Login, Wisp Settings, Quit Wisp. They're also in the menu-bar flame.
 
-## Build
+## Build it yourself
 
 You need macOS 12 or later, Xcode Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs) and Node.js. Node is only used for the Tauri CLI that bundles the `.app`.
 
@@ -48,6 +54,8 @@ npm run build        # → src-tauri/target/release/bundle/macos/Wisp.app (+ a .
 Drag `Wisp.app` to `/Applications` and open it. While developing, `npm run dev` runs it straight from source.
 No Node? `cargo install tauri-cli --version "^2"`, then run `cargo tauri build` inside `src-tauri/`.
 
+Releases are built by [GitHub Actions](.github/workflows/release.yml) whenever a `v*` tag is pushed.
+
 ### First launch: two permissions
 
 | Permission | Why | When it's asked |
@@ -57,7 +65,8 @@ No Node? `cargo install tauri-cli --version "^2"`, then run `cargo tauri build` 
 
 Turn snippet expansion off and Wisp never asks for Input Monitoring. Without Accessibility, `↩` still copies, so `⌘V` works.
 
-The build is unsigned, so the first time, right-click `Wisp.app` and choose **Open**. Each rebuild is a new binary to macOS: if pasting stops working after a rebuild, remove Wisp in *System Settings › Privacy & Security › Accessibility* and add it again.
+Wisp is ad-hoc signed, not notarized. The one-line install needs nothing extra. A `.dmg` downloaded in a browser has to be allowed once, in *System Settings › Privacy & Security › Open Anyway*.
+Every new version (or rebuild) is a new binary to macOS: if pasting stops working after an update, remove Wisp in *System Settings › Privacy & Security › Accessibility* and add it again.
 
 ## Settings
 

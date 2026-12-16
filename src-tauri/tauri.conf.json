@@ -26,7 +26,9 @@
         "acceptFirstMouse": true,
         "visibleOnAllWorkspaces": true,
         "windowEffects": {
-          "effects": ["popover"],
+          "effects": [
+            "popover"
+          ],
           "state": "active",
           "radius": 16
         }
@@ -38,12 +40,22 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "category": "public.app-category.productivity",
     "shortDescription": "Apps, clipboard history and snippets at your fingertips",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.png"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ],
     "macOS": {
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-"
     }
   }
 }
