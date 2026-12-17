@@ -6,7 +6,10 @@ use std::fmt::Write;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Snippet {
+    /// Optional in snippets.json: entries written by hand get one when loaded.
+    #[serde(default)]
     pub id: String,
+    #[serde(default)]
     pub name: String,
     #[serde(default)]
     pub keyword: String,
@@ -126,6 +129,18 @@ impl Expander {
             }
         }
         None
+    }
+}
+
+/// Fills in what a hand-written snippets.json may leave out: ids and names.
+pub fn tidy(list: &mut [Snippet]) {
+    for (i, s) in list.iter_mut().enumerate() {
+        if s.id.is_empty() {
+            s.id = format!("s-file-{i}");
+        }
+        if s.name.trim().is_empty() {
+            s.name = if s.keyword.is_empty() { s.text.lines().next().unwrap_or("Untitled").chars().take(40).collect() } else { s.keyword.clone() };
+        }
     }
 }
 

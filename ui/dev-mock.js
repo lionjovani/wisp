@@ -64,7 +64,11 @@
     .replace('{time}', `${pad(d.getHours())}:${pad(d.getMinutes())}`)
     .replace('{clipboard}', clips[0].text).replace('{cursor}', '').replace('{uuid}', '9F1C2B7E-4D0A-4C8E-B1F3-6A2D9E5C7B40');
 
+  let settings = { hotkey: 'Super+D', clipboardHotkey: 'Super+E', snippetsHotkey: '', historyLimit: 300, expandSnippets: true, ignoreApps: ['com.1password.1password', 'com.bitwarden.desktop', 'com.apple.Passwords'] };
+
   const handlers = {
+    settings_get: () => settings,
+    settings_save: ({ settings: s }) => { settings = s; },
     search: ({ query }) => {
       const out = [];
       for (const a of apps) { const s = score(query, a.name); if (s != null) out.push([s, { id: 'app:' + a.path, title: a.name, subtitle: a.path, icon: a.path }]); }
@@ -78,6 +82,7 @@
       if (id === 'cmd:clipboard') return 'mode:clipboard';
       if (id === 'cmd:snippets') return 'mode:snippets';
       if (id === 'cmd:new-snippet') return 'mode:new-snippet';
+      if (id === 'cmd:settings') return 'mode:settings';
       if (id === 'cmd:pause') return 'toast:Clipboard recording paused';
       return null;
     },
@@ -119,4 +124,7 @@
       return /\.(pdf|zip)$/.test(name) ? 'data:,' : tileSvg(name);
     },
   };
+
+  // Open a mode straight away for design work: index.html#settings, #clipboard, #snippets.
+  if (location.hash) addEventListener('load', () => setTimeout(() => window.WispMock.emit('wisp:show', location.hash.slice(1)), 50));
 })();

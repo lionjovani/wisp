@@ -70,7 +70,7 @@ Releases are signed with Wisp's own certificate (self-signed, so still not notar
 
 ## Settings
 
-`Wisp Settings` (or `⌘,`) opens `~/Library/Application Support/app.wisp.launcher/settings.json`. Changes apply as soon as you save.
+`Wisp Settings` (or `⌘,` in the launcher) opens the settings view: click a shortcut and press the keys you want, and every change saves as you make it. The same settings live in `~/Library/Application Support/app.wisp.launcher/settings.json` if you'd rather edit the file; Wisp applies changes as soon as you save it.
 
 ```json
 {
@@ -84,6 +84,15 @@ Releases are signed with Wisp's own certificate (self-signed, so still not notar
 ```
 
 Hotkeys use `Alt` (⌥), `Super` (⌘), `Control` and `Shift`, for example `Super+Shift+Space`. An empty string turns that hotkey off.
+
+Snippets live in `snippets.json` in the same folder. `Edit Snippets File` opens it, and Wisp reloads it whenever you save. Only `keyword` and `text` are required:
+
+```json
+[
+  { "keyword": "gs", "text": "git status" },
+  { "name": "Signature", "keyword": ";sig", "text": "Best,\n{cursor}" }
+]
+```
 History, snippets and what Wisp has learned live in the same folder (`clipboard.json`, `snippets.json`, `knowledge.json`, `clips/`). They're plain files that never leave your Mac.
 
 ## How it's built

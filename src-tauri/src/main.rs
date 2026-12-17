@@ -14,7 +14,7 @@ use knowledge::Knowledge;
 use serde::Serialize;
 use snippets::{Expander, Snippet};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::SeqCst};
 use std::sync::{mpsc, Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime};
@@ -54,7 +54,8 @@ impl Wisp {
     fn load(dir: PathBuf) -> (Self, bool) {
         let snippets_path = dir.join("snippets.json");
         let first_run = !snippets_path.exists();
-        let snippets = if first_run { snippets::defaults() } else { store::load(&snippets_path) };
+        let mut snippets = if first_run { snippets::defaults() } else { store::load(&snippets_path) };
+        snippets::tidy(&mut snippets);
         let wisp = Wisp {
             apps: RwLock::new(Vec::new()),
             history: Mutex::new(store::load(&dir.join("clipboard.json"))),
@@ -206,7 +207,8 @@ fn commands(state: &Wisp) -> Vec<Command> {
         } else {
             c("login", "Open at Login", "Start Wisp automatically when you log in", "power", &["login", "startup"])
         },
-        c("settings", "Wisp Settings", "Hotkeys, history size and ignored apps (settings.json)", "gear", &["settings", "preferences", "hotkey", "config"]),
+        c("settings", "Wisp Settings", "Hotkeys, history size and ignored apps", "gear", &["settings", "preferences", "hotkey", "shortcut", "config"]),
+        c("snippets-file", "Edit Snippets File", "Add or remove snippets by hand in snippets.json", "snippet", &["snippets file", "snippets json", "edit snippets"]),
         c("quit", "Quit Wisp", "Stop Wisp. Hotkeys and clipboard recording stop too", "quit", &["quit", "exit"]),
     ];
     if !platform::can_post_events(false) {
@@ -285,8 +287,9 @@ fn activate(app: AppHandle, state: State<Wisp>, id: String, query: String, alt: 
             platform::open_accessibility_settings();
             None
         }
-        "settings" => {
-            open_settings(&app);
+        "settings" => Some("mode:settings".into()),
+        "snippets-file" => {
+            edit_data_file(&app, "snippets.json");
             None
         }
         "quit" => {
@@ -320,8 +323,12 @@ fn toggle_expand(app: &AppHandle) -> bool {
 }
 
 fn open_settings(app: &AppHandle) {
+    summon(app, "settings");
+}
+
+fn edit_data_file(app: &AppHandle, name: &str) {
     hide(app, true);
-    platform::edit_file(&app.state::<Wisp>().path("settings.json").to_string_lossy());
+    platform::edit_file(&app.state::<Wisp>().path(name).to_string_lossy());
 }
 
 #[tauri::command]
@@ -340,8 +347,31 @@ fn dismiss(app: AppHandle) {
 }
 
 #[tauri::command]
-fn edit_settings(app: AppHandle) {
-    open_settings(&app);
+fn settings_get(state: State<Wisp>) -> Settings {
+    state.settings.read().unwrap().clone()
+}
+
+/// Saves settings from the settings view. Fails, keeping the old settings, if a
+/// shortcut can't be used.
+#[tauri::command]
+fn settings_save(app: AppHandle, settings: Settings) -> Result<(), String> {
+    let state = app.state::<Wisp>();
+    let old = state.settings.read().unwrap().clone();
+    let failed = apply_settings(&app, settings.clone());
+    if !failed.is_empty() {
+        apply_settings(&app, old);
+        return Err(failed.join(" · "));
+    }
+    store::save(&state.path("settings.json"), &settings);
+    Ok(())
+}
+
+/// Opens settings.json or snippets.json in the default text editor.
+#[tauri::command]
+fn open_data_file(app: AppHandle, name: String) {
+    if name == "settings.json" || name == "snippets.json" {
+        edit_data_file(&app, &name);
+    }
 }
 
 // ---------- clipboard history ----------
@@ -447,21 +477,43 @@ fn remove_images(state: &Wisp, clips: &[Clip]) {
     }
 }
 
-/// Polls the pasteboard (macOS has no change notification) and settings.json.
+/// Picks up hand edits to snippets.json. A file that doesn't parse yet (say,
+/// half-saved) is ignored, so the snippets in memory stay as they were.
+fn reload_snippets(state: &Wisp, path: &Path) {
+    let parsed = std::fs::read(path)
+        .map_err(|e| e.to_string())
+        .and_then(|b| serde_json::from_slice::<Vec<Snippet>>(&b).map_err(|e| e.to_string()));
+    match parsed {
+        Ok(mut list) => {
+            snippets::tidy(&mut list);
+            *state.snippets.lock().unwrap() = list;
+            state.refresh_keywords();
+        }
+        Err(e) => eprintln!("wisp: ignoring snippets.json until it parses: {e}"),
+    }
+}
+
+/// Polls the pasteboard (macOS has no change notification), settings.json and snippets.json.
 fn watch(app: AppHandle) {
     std::thread::spawn(move || {
         let state = app.state::<Wisp>();
         let mut last = platform::change_count();
         let settings_path = state.path("settings.json");
-        let mtime = || std::fs::metadata(&settings_path).and_then(|m| m.modified()).ok();
-        let mut settings_seen = mtime();
+        let snippets_path = state.path("snippets.json");
+        let mtime = |p: &PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let mut settings_seen = mtime(&settings_path);
+        let mut snippets_seen = mtime(&snippets_path);
         let mut tick = 0u64;
         loop {
             tick = tick.wrapping_add(1);
             std::thread::sleep(Duration::from_millis(400));
-            if tick % 5 == 0 && mtime() != settings_seen {
-                settings_seen = mtime();
+            if tick % 5 == 0 && mtime(&settings_path) != settings_seen {
+                settings_seen = mtime(&settings_path);
                 apply_settings(&app, store::load(&settings_path));
+            }
+            if tick % 5 == 0 && mtime(&snippets_path) != snippets_seen {
+                snippets_seen = mtime(&snippets_path);
+                reload_snippets(&state, &snippets_path);
             }
             let count = platform::change_count();
             if count == last {
@@ -500,16 +552,19 @@ fn watch(app: AppHandle) {
     });
 }
 
-fn apply_settings(app: &AppHandle, fresh: Settings) {
+/// Applies settings and returns a message for each hotkey that couldn't be registered.
+fn apply_settings(app: &AppHandle, fresh: Settings) -> Vec<String> {
     let state = app.state::<Wisp>();
     let old = std::mem::replace(&mut *state.settings.write().unwrap(), fresh.clone());
+    let mut failed = Vec::new();
     if (&old.hotkey, &old.clipboard_hotkey, &old.snippets_hotkey) != (&fresh.hotkey, &fresh.clipboard_hotkey, &fresh.snippets_hotkey) {
-        register_hotkeys(app, &fresh);
+        failed = register_hotkeys(app, &fresh);
     }
     if fresh.expand_snippets {
         start_expander(app);
     }
     sync_menu(&state);
+    failed
 }
 
 // ---------- snippets ----------
@@ -659,7 +714,9 @@ fn start_expander(app: &AppHandle) {
 
 // ---------- hotkeys, tray, icons ----------
 
-fn register_hotkeys(app: &AppHandle, s: &Settings) {
+/// Registers the hotkeys in `s` and returns a message for each one that failed.
+fn register_hotkeys(app: &AppHandle, s: &Settings) -> Vec<String> {
+    let mut failed = Vec::new();
     let shortcuts = app.global_shortcut();
     let _ = shortcuts.unregister_all();
     for (combo, mode) in [(&s.hotkey, "main"), (&s.clipboard_hotkey, "clipboard"), (&s.snippets_hotkey, "snippets")] {
@@ -678,8 +735,10 @@ fn register_hotkeys(app: &AppHandle, s: &Settings) {
         });
         if let Err(e) = result {
             eprintln!("wisp: hotkey {combo} is unavailable: {e}");
+            failed.push(format!("{combo} can't be used: {e}"));
         }
     }
+    failed
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -800,7 +859,9 @@ fn main() {
             present,
             resize,
             dismiss,
-            edit_settings,
+            settings_get,
+            settings_save,
+            open_data_file,
             clips,
             clip_text,
             clip_paste,

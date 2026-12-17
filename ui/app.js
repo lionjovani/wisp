@@ -13,14 +13,14 @@
 
   const BAR = 70, ROW = 54, VROW = 46, PAD = 6, MAX = 9;
   const VIEWER_H = BAR + 1 + MAX * VROW + PAD * 2;
-  const PLACEHOLDER = { main: 'Search apps and commands', clipboard: 'Search clipboard history', snippets: 'Search snippets' };
+  const PLACEHOLDER = { main: 'Search apps and commands', clipboard: 'Search clipboard history', snippets: 'Search snippets', settings: 'Changes save as you make them' };
 
   // ⌘ on macOS. Ctrl elsewhere, so the Linux dev build is usable too.
   const MAC = /Mac/.test(navigator.platform);
   const MOD_KEY = MAC ? 'Meta' : 'Control';
   const mod = (e) => (MAC ? e.metaKey : e.ctrlKey);
 
-  const S = { mode: 'main', items: [], sel: 0, cmd: false, edit: null, seq: 0, height: BAR, presenting: false, armed: null };
+  const S = { mode: 'main', items: [], sel: 0, cmd: false, edit: null, seq: 0, height: BAR, presenting: false, armed: null, settings: null };
 
   // ---------- glyphs ----------
 
@@ -102,10 +102,12 @@
     S.armed = null;
     app.classList.toggle('viewer', mode !== 'main');
     app.classList.toggle('main', mode === 'main');
+    app.classList.toggle('settings', mode === 'settings');
     q.value = query;
     q.placeholder = PLACEHOLDER[mode];
+    q.readOnly = mode === 'settings';
     chip.hidden = mode === 'main';
-    chip.innerHTML = mode === 'clipboard' ? `${glyph('clipboard', 'sm')}Clipboard` : mode === 'snippets' ? `${glyph('snippet', 'sm')}Snippets` : '';
+    chip.innerHTML = { clipboard: `${glyph('clipboard', 'sm')}Clipboard`, snippets: `${glyph('snippet', 'sm')}Snippets`, settings: `${glyph('gear', 'sm')}Settings` }[mode] || '';
     list.scrollTop = 0;
     return refresh();
   }
@@ -115,6 +117,7 @@
     let items = [];
     try {
       if (S.mode === 'main') items = query.trim() ? await api.invoke('search', { query }) : [];
+      else if (S.mode === 'settings') S.settings = await api.invoke('settings_get');
       else if (S.mode === 'clipboard') items = await api.invoke('clips', { query });
       else items = await api.invoke('snippets', { query });
     } catch (err) {
@@ -149,6 +152,7 @@
   }
 
   function emptyList() {
+    if (S.mode === 'settings') return '';
     const query = q.value.trim();
     if (S.mode === 'main') return `<div class="empty">No matches for <b>${esc(query)}</b>. Try <b>clip</b> or <b>snip</b>.</div>`;
     if (query) return `<div class="empty">No matches for <b>${esc(query)}</b></div>`;
@@ -219,6 +223,7 @@
 
   function renderPane() {
     if (S.mode === 'main') return;
+    if (S.mode === 'settings') return renderSettings();
     if (S.edit) return renderEditor();
     const it = S.items[S.sel];
     if (!it) {
@@ -261,6 +266,69 @@
       ${actions([['↩', 'Paste'], ['⌘E', 'Edit'], ['⌘N', 'New'], ['⌘⌫', 'Delete']])}`;
   }
 
+  // ---------- settings ----------
+
+  // Shortcuts are stored in the global-shortcut syntax (Super+Shift+D) and shown as ⌘⇧D.
+  const MODS = { Control: '⌃', Alt: '⌥', Shift: '⇧', Super: '⌘' };
+  const KEYS = { Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Enter: '↩', Backspace: '⌫', Tab: '⇥', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\' };
+  const pretty = (combo) => (combo ? combo.split('+').map((p) => MODS[p] || KEYS[p] || p).join('') : '');
+
+  function renderSettings() {
+    const s = S.settings;
+    if (!s) return;
+    const key = (name, label) =>
+      `<label><span>${label}</span><input class="rec" name="${name}" readonly value="${esc(pretty(s[name]))}" placeholder="None"></label>`;
+    pane.innerHTML = `<form class="edit prefs" autocomplete="off">
+      <div class="fields">
+        ${key('hotkey', 'Launcher')}
+        ${key('clipboardHotkey', 'Clipboard history')}
+        ${key('snippetsHotkey', 'Snippets')}
+        <label><span>Clipboard history keeps</span><input name="historyLimit" type="number" min="10" max="5000" step="10" value="${esc(s.historyLimit)}"></label>
+        <label class="check"><input name="expandSnippets" type="checkbox" ${s.expandSnippets ? 'checked' : ''}>Expand snippet keywords as you type</label>
+      </div>
+      <label class="grow"><span>Never record copies from these apps (bundle IDs, one per line)</span>
+        <textarea name="ignoreApps" spellcheck="false">${esc(s.ignoreApps.join('\n'))}</textarea></label>
+      <div class="actions"><span>Click a shortcut, then press the keys · <kbd class="key">⌫</kbd> clears it</span>
+        <span class="links"><a data-file="snippets.json">snippets.json</a><a data-file="settings.json">settings.json</a></span></div>
+    </form>`;
+  }
+
+  async function saveSetting(name, value, field) {
+    const prev = S.settings;
+    S.settings = { ...prev, [name]: value };
+    try {
+      await api.invoke('settings_save', { settings: S.settings });
+      if (field?.classList.contains('rec')) field.value = pretty(value);
+      toast('Saved');
+    } catch (err) {
+      S.settings = prev;
+      renderSettings();
+      toast(String(err));
+    }
+  }
+
+  // The shortcut recorder: modifiers plus one key, read from e.code so ⌥D stays D (not ∂).
+  pane.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (!el.classList?.contains('rec') || e.key === 'Tab') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') return el.blur();
+    const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !mods.length) return saveSetting(el.name, '', el);
+    if (['Meta', 'Alt', 'Control', 'Shift', 'CapsLock', 'Fn'].includes(e.key)) return;
+    if (!mods.length && !/^F\d+$/.test(e.code)) return toast('Hold ⌘, ⌥, ⌃ or ⇧ with the key');
+    saveSetting(el.name, [...mods, e.code.replace(/^(Key|Digit)/, '')].join('+'), el);
+  });
+
+  pane.addEventListener('change', (e) => {
+    if (S.mode !== 'settings') return;
+    const el = e.target;
+    if (el.name === 'historyLimit') saveSetting('historyLimit', Math.min(5000, Math.max(10, Math.round(Number(el.value)) || 300)));
+    else if (el.name === 'expandSnippets') saveSetting('expandSnippets', el.checked);
+    else if (el.name === 'ignoreApps') saveSetting('ignoreApps', el.value.split('\n').map((x) => x.trim()).filter(Boolean));
+  });
+
   // ---------- snippet editor ----------
 
   function startEdit(snippet, text = '') {
@@ -288,6 +356,8 @@
   });
   pane.addEventListener('submit', (e) => e.preventDefault());
   pane.addEventListener('click', (e) => {
+    const file = e.target.closest('[data-file]');
+    if (file) return api.invoke('open_data_file', { name: file.dataset.file });
     const tok = e.target.closest('[data-tok]');
     if (!tok || !S.edit) return;
     const ta = pane.querySelector('textarea');
@@ -393,6 +463,10 @@
       S.cmd = true;
       hints();
     }
+    if (S.mode === 'settings') {
+      if (k === 'Escape') { e.preventDefault(); api.invoke('dismiss'); }
+      return;
+    }
     if (S.edit) {
       if (k === 'Escape') { e.preventDefault(); cancelEdit(); }
       else if (meta && (k === 's' || k === 'Enter')) { e.preventDefault(); saveEdit(); }
@@ -414,7 +488,7 @@
       if (it) { q.value = it.title; q.dispatchEvent(new Event('input')); }
       return;
     }
-    if (meta && k === ',') { e.preventDefault(); return api.invoke('edit_settings'); }
+    if (meta && k === ',') { e.preventDefault(); return setMode('settings'); }
     if (S.mode === 'clipboard') {
       const textSelected = q.selectionStart !== q.selectionEnd || String(window.getSelection());
       if (meta && k === 'c' && !textSelected) { e.preventDefault(); return act(S.sel, true); }
