@@ -9,8 +9,8 @@ use objc2::{AllocAnyThread, MainThreadMarker};
 use objc2_app_kit::{
     NSApplication, NSBitmapImageFileType, NSBitmapImageRep, NSCompositingOperation, NSDeviceRGBColorSpace,
     NSGraphicsContext, NSImageInterpolation, NSPasteboard, NSPasteboardItem, NSPasteboardTypeFileURL,
-    NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting, NSStatusWindowLevel,
-    NSWindow, NSWindowCollectionBehavior, NSWorkspace,
+    NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting, NSEvent, NSScreen,
+    NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
 };
 use objc2_core_foundation::{kCFRunLoopCommonModes, CFMachPort, CFRetained, CFRunLoop};
 use objc2_core_graphics::{
@@ -346,6 +346,27 @@ pub fn configure_window(window: &WebviewWindow) {
                 | NSWindowCollectionBehavior::IgnoresCycle,
         );
         ns.setLevel(NSStatusWindowLevel);
+    });
+}
+
+/// Horizontally centred, a fifth of the way down the screen under the mouse.
+/// Worked out in Cocoa points: Tauri's physical pixels land in the wrong spot
+/// when screens have different scale factors (a Retina main screen beside 1x ones).
+pub fn place(_app: &AppHandle, window: &WebviewWindow) {
+    with_ns_window(window, |ns| {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        let p = NSEvent::mouseLocation();
+        let under_mouse = |s: &NSScreen| {
+            let f = s.frame();
+            p.x >= f.origin.x && p.x <= f.origin.x + f.size.width && p.y >= f.origin.y && p.y <= f.origin.y + f.size.height
+        };
+        let Some(screen) = NSScreen::screens(mtm).iter().find(|s| under_mouse(s)).or_else(|| NSScreen::mainScreen(mtm))
+        else {
+            return;
+        };
+        let area = screen.visibleFrame();
+        let x = area.origin.x + (area.size.width - ns.frame().size.width) / 2.0;
+        ns.setFrameTopLeftPoint(NSPoint::new(x, area.origin.y + area.size.height * 0.8));
     });
 }
 

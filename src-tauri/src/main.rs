@@ -22,7 +22,7 @@ use store::Settings;
 use tauri::http::Response;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent, Wry};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent, Wry};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 /// Window width in points. Heights come from the UI, which knows what it shows.
@@ -144,27 +144,12 @@ fn show_window(app: &AppHandle, height: Option<f64>) {
         platform::set_height(&w, h);
     }
     if !state.visible.swap(true, SeqCst) {
-        place(app, &w);
+        platform::place(app, &w);
         #[cfg(target_os = "macos")]
         let _ = app.show();
         let _ = w.show();
     }
     let _ = w.set_focus();
-}
-
-/// Horizontally centred, a fifth of the way down the screen under the mouse.
-fn place(app: &AppHandle, w: &WebviewWindow) {
-    let monitor = app
-        .cursor_position()
-        .ok()
-        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
-        .or_else(|| app.primary_monitor().ok().flatten());
-    let Some(m) = monitor else { return };
-    let area = m.work_area();
-    let width = (WIDTH * m.scale_factor()) as i32;
-    let x = area.position.x + (area.size.width as i32 - width) / 2;
-    let y = area.position.y + (area.size.height as f64 * 0.2) as i32;
-    let _ = w.set_position(PhysicalPosition::new(x, y));
 }
 
 fn hide(app: &AppHandle, restore_focus: bool) {

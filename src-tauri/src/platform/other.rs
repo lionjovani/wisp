@@ -5,7 +5,7 @@ use crate::clipboard::Content;
 use crate::snippets::Key;
 use std::process::Command;
 use std::sync::Mutex;
-use tauri::{AppHandle, LogicalSize, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, PhysicalPosition, WebviewWindow};
 
 static CLIPBOARD: Mutex<(i64, Option<Content>)> = Mutex::new((0, None));
 
@@ -69,6 +69,21 @@ pub fn start_key_listener(_on_key: Box<dyn FnMut(Key) + Send>) {}
 pub fn deactivate(_app: &AppHandle) {}
 
 pub fn configure_window(_window: &WebviewWindow) {}
+
+/// Horizontally centred, a fifth of the way down the screen under the mouse.
+pub fn place(app: &AppHandle, w: &WebviewWindow) {
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let Some(m) = monitor else { return };
+    let area = m.work_area();
+    let width = (crate::WIDTH * m.scale_factor()) as i32;
+    let x = area.position.x + (area.size.width as i32 - width) / 2;
+    let y = area.position.y + (area.size.height as f64 * 0.2) as i32;
+    let _ = w.set_position(PhysicalPosition::new(x, y));
+}
 
 pub fn set_height(window: &WebviewWindow, height: f64) {
     let _ = window.set_size(LogicalSize::new(crate::WIDTH, height));
