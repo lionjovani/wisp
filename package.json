@@ -1,7 +1,7 @@
 {
   "name": "wisp",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Tooling only: the Tauri CLI that bundles Wisp.app. The app itself is Rust + plain HTML.",
   "scripts": {
     "dev": "tauri dev",
