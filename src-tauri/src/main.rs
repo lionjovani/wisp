@@ -824,6 +824,7 @@ fn main() {
             *app.state::<Wisp>().apps.write().unwrap() = apps::scan();
             register_hotkeys(&handle, &settings);
             build_tray(&handle)?;
+            platform::update_if_newer();
             watch(handle.clone());
             if settings.expand_snippets {
                 start_expander(&handle);

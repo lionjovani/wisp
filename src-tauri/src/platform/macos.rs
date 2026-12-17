@@ -473,3 +473,33 @@ pub fn set_launch_at_login(enabled: bool) -> std::io::Result<()> {
     }
     std::fs::write(path, plist)
 }
+
+// ---------- updates ----------
+
+/// If GitHub has a newer release than this build, installs it with the one-line
+/// installer, which quits Wisp, swaps the app and opens the new one.
+pub fn update_if_newer() {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    std::thread::spawn(|| {
+        // releases/latest redirects to .../releases/tag/vX.Y.Z
+        let Ok(out) = Command::new("curl")
+            .args(["-fsSLI", "--max-time", "20", "-o", "/dev/null", "-w", "%{url_effective}"])
+            .arg("https://github.com/lionjovani/wisp/releases/latest")
+            .output()
+        else {
+            return;
+        };
+        let url = String::from_utf8_lossy(&out.stdout);
+        let Some((_, latest)) = url.rsplit_once("/tag/v") else { return };
+        let parse = |v: &str| v.trim().split('.').map(|n| n.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
+        if parse(latest) <= parse(env!("CARGO_PKG_VERSION")) {
+            return;
+        }
+        eprintln!("wisp: updating to {latest}");
+        let _ = Command::new("sh")
+            .args(["-c", "curl -fsSL https://raw.githubusercontent.com/lionjovani/wisp/main/install.sh | sh"])
+            .spawn();
+    });
+}

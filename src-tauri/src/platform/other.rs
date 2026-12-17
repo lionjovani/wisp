@@ -125,3 +125,5 @@ pub fn launch_at_login() -> bool {
 pub fn set_launch_at_login(_enabled: bool) -> std::io::Result<()> {
     Ok(())
 }
+
+pub fn update_if_newer() {}

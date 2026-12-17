@@ -9,7 +9,7 @@ Press **⌥Space**, type, press **↩**.
 curl -fsSL https://raw.githubusercontent.com/lionjovani/wisp/main/install.sh | sh
 ```
 
-Running the command again updates Wisp. It's a universal app for Apple Silicon and Intel Macs, macOS 12 or later. You can also [download the .dmg](https://github.com/lionjovani/wisp/releases/latest).
+Wisp also updates itself: each time it starts, it installs the latest release if there's a newer one. It's a universal app for Apple Silicon and Intel Macs, macOS 12 or later. You can also [download the .dmg](https://github.com/lionjovani/wisp/releases/latest).
 
 ![Launcher](docs/launcher.png)
 
