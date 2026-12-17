@@ -65,8 +65,8 @@ Releases are built by [GitHub Actions](.github/workflows/release.yml) whenever a
 
 Turn snippet expansion off and Wisp never asks for Input Monitoring. Without Accessibility, `↩` still copies, so `⌘V` works.
 
-Wisp is ad-hoc signed, not notarized. The one-line install needs nothing extra. A `.dmg` downloaded in a browser has to be allowed once, in *System Settings › Privacy & Security › Open Anyway*.
-Every new version (or rebuild) is a new binary to macOS: if pasting stops working after an update, remove Wisp in *System Settings › Privacy & Security › Accessibility* and add it again.
+Wisp is not notarized. The one-line install needs nothing extra. A `.dmg` downloaded in a browser has to be allowed once, in *System Settings › Privacy & Security › Open Anyway*.
+Releases are signed with Wisp's own certificate (self-signed, so still not notarized), which lets both permissions carry over to each update. A copy you build yourself is ad-hoc signed and counts as a different app: grant the permissions again, or remove Wisp in *System Settings › Privacy & Security › Accessibility* and add it back if pasting stops working.
 
 ## Settings
 

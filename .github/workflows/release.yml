@@ -37,7 +37,27 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+      # A self-signed certificate rather than ad-hoc signing: macOS keeps Wisp's
+      # Accessibility and Input Monitoring permissions across updates only while
+      # every build is signed by the same certificate.
+      - name: Import signing certificate
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          K="$RUNNER_TEMP/signing.keychain-db"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$K"
+          security unlock-keychain -p ci "$K"
+          security set-keychain-settings -t 3600 -u "$K"
+          security import "$RUNNER_TEMP/cert.p12" -k "$K" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$K"
+          security list-keychains -d user -s "$K" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+
       - name: Build
+        env:
+          APPLE_SIGNING_IDENTITY: Wisp Code Signing
         run: npx tauri build --target universal-apple-darwin
 
       - name: Package
@@ -45,6 +65,7 @@ jobs:
           B=src-tauri/target/universal-apple-darwin/release/bundle
           codesign --verify --deep --strict --verbose=2 "$B/macos/Wisp.app"
           codesign -dv "$B/macos/Wisp.app" 2>&1 | grep -E "Identifier|Signature|Format"
+          codesign -dr - "$B/macos/Wisp.app" 2>&1 | grep 'certificate leaf'
           lipo -info "$B"/macos/Wisp.app/Contents/MacOS/*
           ditto -c -k --keepParent "$B/macos/Wisp.app" Wisp.zip
           cp "$B"/dmg/*.dmg Wisp.dmg
