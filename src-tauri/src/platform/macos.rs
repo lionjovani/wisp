@@ -498,8 +498,10 @@ pub fn update_if_newer() {
             return;
         }
         eprintln!("wisp: updating to {latest}");
+        // `&` detaches the installer from Wisp: macOS pkill skips its own
+        // ancestors, so as Wisp's child it could not stop this copy.
         let _ = Command::new("sh")
-            .args(["-c", "curl -fsSL https://raw.githubusercontent.com/lionjovani/wisp/main/install.sh | sh"])
+            .args(["-c", "curl -fsSL https://raw.githubusercontent.com/lionjovani/wisp/main/install.sh | sh &"])
             .spawn();
     });
 }
