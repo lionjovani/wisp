@@ -70,6 +70,11 @@ pub fn deactivate(_app: &AppHandle) {}
 
 pub fn configure_window(_window: &WebviewWindow) {}
 
+pub fn show(window: &WebviewWindow) {
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
 /// Horizontally centred, a fifth of the way down the screen under the mouse.
 pub fn place(app: &AppHandle, w: &WebviewWindow) {
     let monitor = app

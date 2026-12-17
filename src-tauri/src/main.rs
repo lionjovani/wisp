@@ -145,11 +145,8 @@ fn show_window(app: &AppHandle, height: Option<f64>) {
     }
     if !state.visible.swap(true, SeqCst) {
         platform::place(app, &w);
-        #[cfg(target_os = "macos")]
-        let _ = app.show();
-        let _ = w.show();
     }
-    let _ = w.set_focus();
+    platform::show(&w);
 }
 
 fn hide(app: &AppHandle, restore_focus: bool) {

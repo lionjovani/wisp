@@ -4,13 +4,13 @@
 use crate::clipboard::Content;
 use crate::snippets::Key;
 use objc2::rc::{autoreleasepool, Retained};
-use objc2::runtime::ProtocolObject;
-use objc2::{AllocAnyThread, MainThreadMarker};
+use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::{define_class, AllocAnyThread, ClassType, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSApplication, NSBitmapImageFileType, NSBitmapImageRep, NSCompositingOperation, NSDeviceRGBColorSpace,
     NSGraphicsContext, NSImageInterpolation, NSPasteboard, NSPasteboardItem, NSPasteboardTypeFileURL,
-    NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting, NSEvent, NSScreen,
-    NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
+    NSPasteboardTypePNG, NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting, NSEvent, NSPanel,
+    NSResponder, NSScreen, NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_core_foundation::{kCFRunLoopCommonModes, CFMachPort, CFRetained, CFRunLoop};
 use objc2_core_graphics::{
@@ -18,7 +18,7 @@ use objc2_core_graphics::{
     CGEventTapPlacement, CGEventTapProxy, CGEventType, CGPreflightListenEventAccess, CGPreflightPostEventAccess,
     CGRequestListenEventAccess, CGRequestPostEventAccess,
 };
-use objc2_foundation::{NSArray, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString, NSURL};
+use objc2_foundation::{NSArray, NSData, NSDictionary, NSObject, NSPoint, NSRect, NSSize, NSString, NSURL};
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::process::Command;
@@ -336,9 +336,32 @@ fn with_ns_window(window: &WebviewWindow, f: impl FnOnce(&NSWindow) + Send + 'st
     });
 }
 
+// Wisp's window as a non-activating panel, like Spotlight's: it takes the keyboard
+// without making Wisp the active app. A plain window opened on the desktop behind
+// another app's full-screen Space instead of over it.
+define_class!(
+    #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "WispPanel"]
+    struct WispPanel;
+
+    impl WispPanel {
+        // Borderless panels refuse the keyboard by default.
+        #[unsafe(method(canBecomeKeyWindow))]
+        fn can_become_key_window(&self) -> bool {
+            true
+        }
+    }
+);
+
 /// Float above full-screen apps and follow you to every Space, like Spotlight.
 pub fn configure_window(window: &WebviewWindow) {
     with_ns_window(window, |ns| {
+        // NSPanel adds no instance variables to NSWindow (456 bytes each on macOS 15),
+        // so swapping Tauri's window class for WispPanel leaves Tauri's data intact.
+        unsafe { objc2::ffi::object_setClass(ns as *const NSWindow as *mut AnyObject, WispPanel::class()) };
+        ns.setStyleMask(ns.styleMask() | NSWindowStyleMask::NonactivatingPanel);
+        ns.setHidesOnDeactivate(false);
         ns.setCollectionBehavior(
             NSWindowCollectionBehavior::CanJoinAllSpaces
                 | NSWindowCollectionBehavior::FullScreenAuxiliary
@@ -346,6 +369,18 @@ pub fn configure_window(window: &WebviewWindow) {
                 | NSWindowCollectionBehavior::IgnoresCycle,
         );
         ns.setLevel(NSStatusWindowLevel);
+    });
+}
+
+/// Brings the panel up with the keyboard without activating Wisp, so a
+/// full-screen app stays on screen behind it.
+pub fn show(window: &WebviewWindow) {
+    with_ns_window(window, |ns| {
+        if let Some(mtm) = MainThreadMarker::new() {
+            NSApplication::sharedApplication(mtm).unhideWithoutActivation();
+        }
+        ns.orderFrontRegardless();
+        ns.makeKeyWindow();
     });
 }
 
